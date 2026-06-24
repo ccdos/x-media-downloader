@@ -384,7 +384,7 @@
 
     try {
       const videos = options.chooseVideoQuality
-        ? chooseVideoVariantsForDownload(availability.videos)
+        ? await chooseVideoVariantsForDownload(availability.videos)
         : availability.videos;
       const mount = article.querySelector('.xmd-actions');
       const button = mount?.querySelector('[data-xmd-kind="download"]');
@@ -405,6 +405,14 @@
         total,
       });
     } catch (error) {
+      if (error?.code === 'XMD_QUALITY_SELECTION_CANCELED') {
+        updateStatus(statusNode, 'Download canceled', false);
+        log('info', 'Video quality selection canceled', {
+          tweetId: availability.tweetId,
+        });
+        return;
+      }
+
       updateStatus(statusNode, `Media download failed: ${error.message || error}`, false, true);
       log('error', 'Download request failed', serializeError(error));
     } finally {
@@ -498,42 +506,123 @@
     return videos.length;
   }
 
-  function chooseVideoVariantsForDownload(videos) {
-    return (videos || []).map((video, index) => {
+  async function chooseVideoVariantsForDownload(videos) {
+    const selectedVideos = [];
+
+    for (const [index, video] of (videos || []).entries()) {
       const variants = getSelectableVideoVariants(video.variants || [], video.durationMillis);
       if (variants.length <= 1) {
-        return {
+        selectedVideos.push({
           ...video,
           downloadUrl: variants[0]?.url || video.bestUrl,
           selectedQualityLabel: variants[0]?.qualityLabel || 'highest',
-        };
+        });
+        continue;
       }
 
-      const selected = promptForVideoVariant(variants, index);
-      return {
+      const selected = await openVideoQualityPicker(variants, index);
+      selectedVideos.push({
         ...video,
         downloadUrl: selected.url,
         selectedQualityLabel: selected.qualityLabel,
+      });
+    }
+
+    return selectedVideos;
+  }
+
+  function openVideoQualityPicker(variants, videoIndex) {
+    return new Promise((resolve, reject) => {
+      closeVideoQualityPicker();
+
+      const overlay = document.createElement('div');
+      overlay.className = 'xmd-quality-overlay';
+      overlay.dataset.xmdQualityPicker = '1';
+
+      const dialog = document.createElement('section');
+      dialog.className = 'xmd-quality-dialog';
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+      dialog.setAttribute('aria-labelledby', 'xmd-quality-title');
+
+      const title = document.createElement('h2');
+      title.id = 'xmd-quality-title';
+      title.className = 'xmd-quality-title';
+      title.textContent = videoIndex > 0 ? `Choose video ${videoIndex + 1} quality` : 'Choose video quality';
+
+      const list = document.createElement('div');
+      list.className = 'xmd-quality-list';
+
+      variants.forEach((variant, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'xmd-quality-option';
+        button.dataset.variantIndex = String(index);
+
+        const name = document.createElement('span');
+        name.className = 'xmd-quality-option-name';
+        name.textContent = variant.width && variant.height ? `${variant.width}x${variant.height}` : `MP4 ${index + 1}`;
+
+        const detail = document.createElement('span');
+        detail.className = 'xmd-quality-option-detail';
+        detail.textContent = [variant.bitrate ? `${Math.round(variant.bitrate / 1000)} kbps` : '', variant.estimatedSizeLabel ? `~${variant.estimatedSizeLabel}` : '']
+          .filter(Boolean)
+          .join(' · ');
+
+        button.append(name, detail);
+        button.addEventListener('click', () => {
+          cleanup();
+          resolve(variant);
+        });
+        list.appendChild(button);
+      });
+
+      const footer = document.createElement('div');
+      footer.className = 'xmd-quality-footer';
+
+      const cancelButton = document.createElement('button');
+      cancelButton.type = 'button';
+      cancelButton.className = 'xmd-quality-cancel';
+      cancelButton.textContent = 'Cancel';
+      cancelButton.addEventListener('click', () => cancel());
+      footer.appendChild(cancelButton);
+
+      dialog.append(title, list, footer);
+      overlay.appendChild(dialog);
+
+      overlay.addEventListener('click', (event) => {
+        if (event.target === overlay) {
+          cancel();
+        }
+      });
+
+      const onKeyDown = (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          cancel();
+        }
       };
+
+      function cancel() {
+        const error = new Error('Video quality selection canceled');
+        error.code = 'XMD_QUALITY_SELECTION_CANCELED';
+        cleanup();
+        reject(error);
+      }
+
+      function cleanup() {
+        window.removeEventListener('keydown', onKeyDown, true);
+        overlay.remove();
+      }
+
+      document.body.appendChild(overlay);
+      window.addEventListener('keydown', onKeyDown, true);
+      list.querySelector('button')?.focus();
     });
   }
 
-  function promptForVideoVariant(variants, videoIndex) {
-    const lines = variants.map((variant, index) => `${index + 1}. ${variant.qualityLabel}`);
-    const answer = window.prompt(
-      `Choose video quality${videoIndex > 0 ? ` for video ${videoIndex + 1}` : ''}:\n${lines.join('\n')}`,
-      '1'
-    );
-    if (answer === null) {
-      throw new Error('Video quality selection canceled');
-    }
-
-    const selectedIndex = Number.parseInt(String(answer).trim(), 10) - 1;
-    if (!Number.isInteger(selectedIndex) || !variants[selectedIndex]) {
-      throw new Error('Invalid video quality selection');
-    }
-
-    return variants[selectedIndex];
+  function closeVideoQualityPicker() {
+    document.querySelectorAll('[data-xmd-quality-picker="1"]').forEach((node) => node.remove());
   }
 
   function getMediaAvailability(article) {

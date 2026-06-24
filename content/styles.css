@@ -91,6 +91,104 @@
   color: rgb(244, 33, 46);
 }
 
+.xmd-quality-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.xmd-quality-dialog {
+  width: min(420px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid rgba(83, 100, 113, 0.24);
+  border-radius: 16px;
+  background: rgb(255, 255, 255);
+  color: rgb(15, 20, 25);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.24);
+  padding: 18px;
+}
+
+.xmd-quality-title {
+  margin: 0 0 14px;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.xmd-quality-list {
+  display: grid;
+  gap: 8px;
+}
+
+.xmd-quality-option {
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(83, 100, 113, 0.28);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.xmd-quality-option:hover,
+.xmd-quality-option:focus-visible {
+  outline: none;
+  border-color: rgba(29, 155, 240, 0.72);
+  background: rgba(29, 155, 240, 0.1);
+}
+
+.xmd-quality-option-name {
+  font-size: 15px;
+  line-height: 1.2;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.xmd-quality-option-detail {
+  min-width: 0;
+  color: rgb(83, 100, 113);
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: right;
+}
+
+.xmd-quality-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.xmd-quality-cancel {
+  min-height: 38px;
+  padding: 0 18px;
+  border: 1px solid rgba(83, 100, 113, 0.32);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.xmd-quality-cancel:hover,
+.xmd-quality-cancel:focus-visible {
+  outline: none;
+  background: rgba(15, 20, 25, 0.08);
+}
+
 html[style*="color-scheme: dark"] .xmd-btn,
 html[data-color-mode="dark"] .xmd-btn,
 body[style*="background-color: rgb(0, 0, 0)"] .xmd-btn {
@@ -115,4 +213,30 @@ html[style*="color-scheme: dark"] .xmd-status,
 html[data-color-mode="dark"] .xmd-status,
 body[style*="background-color: rgb(0, 0, 0)"] .xmd-status {
   color: rgb(113, 118, 123);
+}
+
+html[style*="color-scheme: dark"] .xmd-quality-dialog,
+html[data-color-mode="dark"] .xmd-quality-dialog,
+body[style*="background-color: rgb(0, 0, 0)"] .xmd-quality-dialog {
+  border-color: rgba(113, 118, 123, 0.42);
+  background: rgb(0, 0, 0);
+  color: rgb(231, 233, 234);
+}
+
+html[style*="color-scheme: dark"] .xmd-quality-option,
+html[data-color-mode="dark"] .xmd-quality-option,
+body[style*="background-color: rgb(0, 0, 0)"] .xmd-quality-option {
+  border-color: rgba(113, 118, 123, 0.42);
+}
+
+html[style*="color-scheme: dark"] .xmd-quality-option-detail,
+html[data-color-mode="dark"] .xmd-quality-option-detail,
+body[style*="background-color: rgb(0, 0, 0)"] .xmd-quality-option-detail {
+  color: rgb(113, 118, 123);
+}
+
+html[style*="color-scheme: dark"] .xmd-quality-cancel,
+html[data-color-mode="dark"] .xmd-quality-cancel,
+body[style*="background-color: rgb(0, 0, 0)"] .xmd-quality-cancel {
+  border-color: rgba(113, 118, 123, 0.42);
 }

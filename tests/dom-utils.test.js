@@ -495,8 +495,6 @@ test('alt-click downloads the selected video variant for this request', async ()
     }
     return originalAddEventListener(type, listener, options);
   };
-  dom.window.prompt = () => '2';
-
   const payloads = [];
   const api = loadContentTestApi({
     window: dom.window,
@@ -569,6 +567,12 @@ test('alt-click downloads the selected video variant for this request', async ()
   await new Promise((resolve) => setTimeout(resolve, 150));
   const button = mount.querySelector('[data-xmd-kind="download"]');
   button.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true, altKey: true }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const options = Array.from(dom.window.document.querySelectorAll('.xmd-quality-option'));
+  assert.equal(options.length, 2);
+  assert.match(options[1].textContent, /640x360/);
+  options[1].dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   assert.equal(payloads.length, 1);
