@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const {
   toOriginalImageUrl,
   chooseBestVideoVariant,
+  getSelectableVideoVariants,
   buildDownloadFilename,
   sanitizeFileComponent,
   resolveFilenameTemplateOptions,
@@ -46,6 +47,44 @@ test('chooseBestVideoVariant prefers highest bitrate mp4', () => {
   ]);
 
   assert.equal(variant.url, 'https://video.twimg.com/demo-high.mp4');
+});
+
+test('getSelectableVideoVariants sorts MP4 variants by resolution then bitrate', () => {
+  const variants = getSelectableVideoVariants([
+    {
+      url: 'https://video.twimg.com/ext_tw_video/1/vid/480x270/demo-low.mp4',
+      content_type: 'video/mp4',
+      bitrate: 256000,
+    },
+    {
+      url: 'https://video.twimg.com/ext_tw_video/1/vid/1280x720/demo-high.mp4',
+      content_type: 'video/mp4',
+      bitrate: 2176000,
+    },
+    {
+      url: 'https://video.twimg.com/ext_tw_video/1/vid/640x360/demo-mid.mp4',
+      content_type: 'video/mp4',
+      bitrate: 832000,
+    },
+  ]);
+
+  assert.equal(variants.length, 3);
+  assert.equal(variants[0].url, 'https://video.twimg.com/ext_tw_video/1/vid/1280x720/demo-high.mp4');
+  assert.equal(variants[0].qualityLabel, '1280x720 · 2176 kbps');
+  assert.equal(variants[2].url, 'https://video.twimg.com/ext_tw_video/1/vid/480x270/demo-low.mp4');
+});
+
+test('getSelectableVideoVariants estimates file size when duration is available', () => {
+  const variants = getSelectableVideoVariants([
+    {
+      url: 'https://video.twimg.com/ext_tw_video/1/vid/1280x720/demo-high.mp4',
+      content_type: 'video/mp4',
+      bitrate: 2176000,
+    },
+  ], 60000);
+
+  assert.equal(variants[0].estimatedSizeLabel, '15.6 MB');
+  assert.equal(variants[0].qualityLabel, '1280x720 · 2176 kbps · ~15.6 MB');
 });
 
 test('buildDownloadFilename generates stable readable names', () => {

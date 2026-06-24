@@ -480,6 +480,101 @@ test('downloadImages uses saveAs and skips the saved subdirectory when download 
   assert.equal(payloads[0].saveAs, true);
 });
 
+test('alt-click downloads the selected video variant for this request', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><article></article></body></html>', { url: 'https://x.com/demo/status/1' });
+  const article = dom.window.document.querySelector('article');
+  const mount = dom.window.document.createElement('div');
+  mount.className = 'xmd-actions xmd-actions--header';
+  article.appendChild(mount);
+
+  let messageHandler = null;
+  const originalAddEventListener = dom.window.addEventListener.bind(dom.window);
+  dom.window.addEventListener = (type, listener, options) => {
+    if (type === 'message') {
+      messageHandler = listener;
+    }
+    return originalAddEventListener(type, listener, options);
+  };
+  dom.window.prompt = () => '2';
+
+  const payloads = [];
+  const api = loadContentTestApi({
+    window: dom.window,
+    document: dom.window.document,
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    chrome: {
+      runtime: {
+        getURL: () => '',
+        lastError: null,
+        sendMessage: (message, callback) => {
+          payloads.push(message.payload);
+          callback({ ok: true });
+        },
+      },
+    },
+    xmdDomUtils: {
+      findTweetArticles: () => [article],
+      extractTweetIdFromArticle: () => '1',
+      extractAuthorFromArticle: () => 'demo_user',
+      extractTweetTextFromArticle: () => '',
+      ensureButtonMount: () => mount,
+      collectDomImages: () => [],
+    },
+  });
+
+  await api.loadSettings();
+  assert.equal(typeof messageHandler, 'function');
+
+  messageHandler({
+    source: dom.window,
+    origin: 'https://x.com',
+    data: {
+      source: 'x-media-downloader',
+      type: 'XMD_MEDIA_META',
+      payload: {
+        entries: [
+          {
+            tweetId: '1',
+            author: 'demo_user',
+            images: [],
+            videos: [
+              {
+                index: 0,
+                type: 'video',
+                bestUrl: 'https://video.twimg.com/ext_tw_video/1/vid/1280x720/high.mp4',
+                durationMillis: 60000,
+                variants: [
+                  {
+                    content_type: 'video/mp4',
+                    bitrate: 2176000,
+                    url: 'https://video.twimg.com/ext_tw_video/1/vid/1280x720/high.mp4',
+                  },
+                  {
+                    content_type: 'video/mp4',
+                    bitrate: 832000,
+                    url: 'https://video.twimg.com/ext_tw_video/1/vid/640x360/mid.mp4',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const button = mount.querySelector('[data-xmd-kind="download"]');
+  button.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true, altKey: true }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.equal(payloads.length, 1);
+  assert.equal(payloads[0].url, 'https://video.twimg.com/ext_tw_video/1/vid/640x360/mid.mp4');
+});
+
 test('createButton builds a single icon-style unified download control', () => {
   const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://x.com/home' });
 

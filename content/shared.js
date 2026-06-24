@@ -76,15 +76,95 @@
   }
 
   function chooseBestVideoVariant(variants = []) {
-    const mp4s = variants
-      .filter((variant) => variant && variant.url && variant.content_type === 'video/mp4')
-      .sort((left, right) => (right.bitrate || 0) - (left.bitrate || 0));
+    const mp4s = getSelectableVideoVariants(variants);
 
     if (mp4s.length > 0) {
       return mp4s[0];
     }
 
     return variants.find((variant) => variant && variant.url) || null;
+  }
+
+  function getSelectableVideoVariants(variants = [], durationMillis = 0) {
+    const seen = new Set();
+    return variants
+      .filter((variant) => variant && variant.url && variant.content_type === 'video/mp4')
+      .map((variant) => normalizeVideoVariant(variant, durationMillis))
+      .filter((variant) => {
+        if (seen.has(variant.url)) {
+          return false;
+        }
+        seen.add(variant.url);
+        return true;
+      })
+      .sort(compareVideoVariants);
+  }
+
+  function normalizeVideoVariant(variant = {}, durationMillis = 0) {
+    const dimensions = extractVideoDimensions(variant.url || '');
+    const bitrate = Number(variant.bitrate) || 0;
+    const estimatedBytes = estimateVideoSizeBytes(bitrate, durationMillis);
+    return {
+      ...variant,
+      bitrate,
+      width: dimensions.width,
+      height: dimensions.height,
+      estimatedBytes,
+      estimatedSizeLabel: estimatedBytes ? formatApproxBytes(estimatedBytes) : '',
+      qualityLabel: buildVideoQualityLabel(dimensions, bitrate, estimatedBytes),
+    };
+  }
+
+  function compareVideoVariants(left, right) {
+    const leftPixels = (left.width || 0) * (left.height || 0);
+    const rightPixels = (right.width || 0) * (right.height || 0);
+    if (rightPixels !== leftPixels) {
+      return rightPixels - leftPixels;
+    }
+    return (right.bitrate || 0) - (left.bitrate || 0);
+  }
+
+  function extractVideoDimensions(rawUrl) {
+    const match = String(rawUrl || '').match(/(?:^|[^\d])(\d{2,5})x(\d{2,5})(?:[^\d]|$)/);
+    if (!match) {
+      return { width: 0, height: 0 };
+    }
+    return {
+      width: Number(match[1]) || 0,
+      height: Number(match[2]) || 0,
+    };
+  }
+
+  function buildVideoQualityLabel(dimensions, bitrate, estimatedBytes) {
+    const size = dimensions.width && dimensions.height ? `${dimensions.width}x${dimensions.height}` : '';
+    const rate = bitrate ? `${Math.round(bitrate / 1000)} kbps` : '';
+    const fileSize = estimatedBytes ? `~${formatApproxBytes(estimatedBytes)}` : '';
+    return [size, rate, fileSize].filter(Boolean).join(' · ') || 'MP4';
+  }
+
+  function estimateVideoSizeBytes(bitrate, durationMillis) {
+    const safeBitrate = Number(bitrate) || 0;
+    const safeDurationMillis = Number(durationMillis) || 0;
+    if (safeBitrate <= 0 || safeDurationMillis <= 0) {
+      return 0;
+    }
+    return Math.round((safeBitrate * safeDurationMillis) / 8000);
+  }
+
+  function formatApproxBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value <= 0) {
+      return '';
+    }
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let size = value;
+    let unitIndex = 0;
+    while (size >= 1024 && unitIndex < units.length - 1) {
+      size /= 1024;
+      unitIndex += 1;
+    }
+    const precision = unitIndex >= 2 && size < 100 ? 1 : 0;
+    return `${size.toFixed(precision)} ${units[unitIndex]}`;
   }
 
   function resolveFilenameTemplateOptions(input = {}) {
@@ -219,6 +299,7 @@
     getExtensionFromUrl,
     toOriginalImageUrl,
     chooseBestVideoVariant,
+    getSelectableVideoVariants,
     resolveFilenameTemplateOptions,
     resolveDownloadOptions,
     buildDownloadFilename,

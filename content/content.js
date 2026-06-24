@@ -7,7 +7,7 @@
     return;
   }
 
-  const { toOriginalImageUrl, buildDownloadFilename, resolveFilenameTemplateOptions, resolveDownloadOptions, applyDownloadSubdirectory, shouldUseDownloadSubdirectory } = shared;
+  const { toOriginalImageUrl, buildDownloadFilename, resolveFilenameTemplateOptions, resolveDownloadOptions, applyDownloadSubdirectory, shouldUseDownloadSubdirectory, getSelectableVideoVariants } = shared;
   const {
     findTweetArticles,
     extractTweetIdFromArticle,
@@ -277,7 +277,7 @@
       button.addEventListener('click', async (event) => {
         event.preventDefault();
         event.stopPropagation();
-        await handleUnifiedDownload(article, status);
+        await handleUnifiedDownload(article, status, { chooseVideoQuality: event.altKey });
       });
       button.dataset.xmdBound = '1';
     }
@@ -335,10 +335,10 @@
 
   function buildAriaLabel(availability) {
     if (availability.hasVideo && availability.hasImage) {
-      return `Download media (${availability.imageCount} images, ${availability.videoCount} videos)`;
+      return `Download media (${availability.imageCount} images, ${availability.videoCount} videos). Option/Alt-click to choose video quality`;
     }
     if (availability.hasVideo) {
-      return `Download video (${availability.videoCount})`;
+      return `Download video (${availability.videoCount}). Option/Alt-click to choose video quality`;
     }
     return `Download images (${availability.imageCount})`;
   }
@@ -358,7 +358,7 @@
     return '<svg class="xmd-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a1 1 0 0 1 1 1v8.59l2.3-2.29a1 1 0 1 1 1.4 1.41l-4 3.99a1 1 0 0 1-1.4 0l-4-3.99a1 1 0 1 1 1.4-1.41L11 12.59V4a1 1 0 0 1 1-1Z"></path><path d="M6 18a1 1 0 0 1 1 1v1h10v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"></path></svg>';
   }
 
-  async function handleUnifiedDownload(article, statusNode) {
+  async function handleUnifiedDownload(article, statusNode, options = {}) {
     if (downloadingArticles.has(article)) {
       log('debug', 'Ignoring duplicate download click while request is in flight');
       return;
@@ -373,6 +373,7 @@
       videos: availability.videoCount,
       mode: settings.downloadMode,
       hasSubdirectory: Boolean(settings.downloadSubdirectory),
+      chooseVideoQuality: options.chooseVideoQuality === true,
     });
     if (!availability.hasAny) {
       downloadingArticles.delete(article);
@@ -381,18 +382,21 @@
       return;
     }
 
-    const mount = article.querySelector('.xmd-actions');
-    const button = mount?.querySelector('[data-xmd-kind="download"]');
-    setButtonBusy(button, true, availability);
-    updateStatus(statusNode, 'Downloading media…', true);
-
     try {
+      const videos = options.chooseVideoQuality
+        ? chooseVideoVariantsForDownload(availability.videos)
+        : availability.videos;
+      const mount = article.querySelector('.xmd-actions');
+      const button = mount?.querySelector('[data-xmd-kind="download"]');
+      setButtonBusy(button, true, availability);
+      updateStatus(statusNode, 'Downloading media…', true);
+
       let total = 0;
       if (availability.images.length) {
         total += await downloadImages(article, availability.images);
       }
-      if (availability.videos.length) {
-        total += await downloadVideos(article, availability.videos);
+      if (videos.length) {
+        total += await downloadVideos(article, videos);
       }
 
       updateStatus(statusNode, `Submitted ${total} media files to Chrome downloads`, false);
@@ -405,6 +409,8 @@
       log('error', 'Download request failed', serializeError(error));
     } finally {
       downloadingArticles.delete(article);
+      const mount = article.querySelector('.xmd-actions');
+      const button = mount?.querySelector('[data-xmd-kind="download"]');
       setButtonBusy(button, false, availability);
       refreshActionState(article);
     }
@@ -464,7 +470,7 @@
         tweetId: tweetId || 'tweet',
         kind: 'video',
         index: video.index ?? index,
-        url: video.bestUrl,
+        url: video.downloadUrl || video.bestUrl,
         templates: settings,
       });
       const filename = useSavedSubdirectory
@@ -476,11 +482,12 @@
         index: video.index ?? index,
         filename,
         saveAs: settings.downloadMode === 'ask',
-        hasUrl: Boolean(video.bestUrl),
+        hasUrl: Boolean(video.downloadUrl || video.bestUrl),
+        quality: video.selectedQualityLabel || '',
       });
       await sendDownload({
         mediaType: 'video',
-        url: video.bestUrl,
+        url: video.downloadUrl || video.bestUrl,
         filename,
         tweetId: tweetId || 'tweet',
         saveAs: settings.downloadMode === 'ask',
@@ -489,6 +496,44 @@
     }
 
     return videos.length;
+  }
+
+  function chooseVideoVariantsForDownload(videos) {
+    return (videos || []).map((video, index) => {
+      const variants = getSelectableVideoVariants(video.variants || [], video.durationMillis);
+      if (variants.length <= 1) {
+        return {
+          ...video,
+          downloadUrl: variants[0]?.url || video.bestUrl,
+          selectedQualityLabel: variants[0]?.qualityLabel || 'highest',
+        };
+      }
+
+      const selected = promptForVideoVariant(variants, index);
+      return {
+        ...video,
+        downloadUrl: selected.url,
+        selectedQualityLabel: selected.qualityLabel,
+      };
+    });
+  }
+
+  function promptForVideoVariant(variants, videoIndex) {
+    const lines = variants.map((variant, index) => `${index + 1}. ${variant.qualityLabel}`);
+    const answer = window.prompt(
+      `Choose video quality${videoIndex > 0 ? ` for video ${videoIndex + 1}` : ''}:\n${lines.join('\n')}`,
+      '1'
+    );
+    if (answer === null) {
+      throw new Error('Video quality selection canceled');
+    }
+
+    const selectedIndex = Number.parseInt(String(answer).trim(), 10) - 1;
+    if (!Number.isInteger(selectedIndex) || !variants[selectedIndex]) {
+      throw new Error('Invalid video quality selection');
+    }
+
+    return variants[selectedIndex];
   }
 
   function getMediaAvailability(article) {

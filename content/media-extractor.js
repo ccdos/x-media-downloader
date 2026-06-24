@@ -108,6 +108,7 @@
           type: item.type,
           bestUrl: bestVariant.url,
           posterUrl: item.media_url_https || item.media_url || '',
+          durationMillis: Number(item.video_info?.duration_millis) || 0,
           variants,
         });
       }

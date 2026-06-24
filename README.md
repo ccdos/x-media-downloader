@@ -40,11 +40,12 @@ Usage:
 1. Open any post on x.com or twitter.com, either from the timeline or a post detail page.
 2. After the page finishes loading, a single download button appears in the top-right action area of posts that contain media.
 3. Click the button once to download all available media from the current post (images and/or videos).
-4. Filenames prefer a short title derived from post text and do not include {author} or {tweetId} by default. When no usable post text is available, filenames fall back to kind + index.
-5. Open Extension options from the extension details page to customize download behavior, the optional Downloads subfolder, primary filename template, fallback filename template, and the available template fields.
-6. Choose Use saved Downloads subfolder for one-click downloads into a fixed Downloads subfolder, or switch to Always ask where to save when you want Chrome to prompt for every file.
-7. If Use saved Downloads subfolder is selected but Chrome still shows a save dialog, disable the browser setting Ask where to save each file before downloading.
-8. Enable debug console logging in the options page only while troubleshooting download behavior.
+4. Option/Alt-click the button to choose a video quality for that download. The menu lists available MP4 variants from highest to lowest, with an estimated size when the page exposes duration and bitrate metadata.
+5. Filenames prefer a short title derived from post text and do not include {author} or {tweetId} by default. When no usable post text is available, filenames fall back to kind + index.
+6. Open Extension options from the extension details page to customize download behavior, the optional Downloads subfolder, primary filename template, fallback filename template, and the available template fields.
+7. Choose Use saved Downloads subfolder for one-click downloads into a fixed Downloads subfolder, or switch to Always ask where to save when you want Chrome to prompt for every file.
+8. If Use saved Downloads subfolder is selected but Chrome still shows a save dialog, disable the browser setting Ask where to save each file before downloading.
+9. Enable debug console logging in the options page only while troubleshooting download behavior.
 
 Responsible use:
 - The extension is intended for personal use on media the user is already permitted to access. Users are responsible for complying with the X / Twitter Terms of Service and applicable laws.
@@ -53,11 +54,10 @@ Tests:
 - Run from the project directory: npm test
 
 Current limitations:
-- Video downloads prefer the highest bitrate MP4. If the page only exposes m3u8, this version does not transcode it.
+- Normal video downloads prefer the highest-resolution MP4. If the page only exposes m3u8, this version does not transcode it.
 - X frequently changes its DOM structure, so the mount position may need future adjustments.
 - If restricted media metadata is not actually returned by the page, the extension will not fake a download.
 
 Suggested next steps:
-- Add popup/options controls for quality preferences and maybe per-download confirmation.
 - Add dedicated handling for quoted-post and repost media.
 - Make action bar detection even more resilient.

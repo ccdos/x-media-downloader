@@ -36,6 +36,7 @@ test('extractMediaEntries pulls photo and best video from tweet payload', () => 
                               {
                                 type: 'video',
                                 video_info: {
+                                  duration_millis: 60000,
                                   variants: [
                                     {
                                       content_type: 'video/mp4',
@@ -71,6 +72,7 @@ test('extractMediaEntries pulls photo and best video from tweet payload', () => 
   assert.equal(entries[0].author, 'demo_user');
   assert.equal(entries[0].images[0].url, 'https://pbs.twimg.com/media/Photo01?format=jpg&name=orig');
   assert.equal(entries[0].videos[0].bestUrl, 'https://video.twimg.com/video-high.mp4');
+  assert.equal(entries[0].videos[0].durationMillis, 60000);
 });
 
 test('extractMediaEntries merges duplicate tweet nodes without duplicating media', () => {
