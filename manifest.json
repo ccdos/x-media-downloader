@@ -26,6 +26,7 @@
       "js": [
         "content/shared.js",
         "content/dom-utils.js",
+        "content/folder-download.js",
         "content/content.js"
       ],
       "css": [

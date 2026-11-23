@@ -5,6 +5,73 @@ const monitoredDownloadIds = new Set();
 const downloadTabs = new Map();
 const downloadMonitorTimers = new Map();
 
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== 'XMD_MEDIA_STREAM') {
+    return;
+  }
+  if (port.sender?.frameId !== 0 || !['https://x.com', 'https://twitter.com'].includes(port.sender.origin)) {
+    port.disconnect();
+    return;
+  }
+
+  const abort = new AbortController();
+  let reader;
+  let reading = false;
+  port.onDisconnect.addListener(() => abort.abort());
+  port.onMessage.addListener(async (request) => {
+    if (reading || abort.signal.aborted) {
+      return;
+    }
+    reading = true;
+    try {
+      if (!reader) {
+        const url = new URL(request.url);
+        if (url.origin !== 'https://video.twimg.com' &&
+            (url.origin !== 'https://pbs.twimg.com' || !url.pathname.startsWith('/media/'))) {
+          throw new Error('Unsupported X media URL');
+        }
+        const response = await fetch(url, {
+          credentials: 'include',
+          redirect: 'error',
+          signal: abort.signal,
+        });
+        if (response.status !== 200 || !response.body) {
+          throw new Error(`Media request failed (HTTP ${response.status})`);
+        }
+        const contentType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        const mediaType = url.hostname === 'pbs.twimg.com' ? 'image/' : 'video/';
+        if (!contentType.startsWith(mediaType) && contentType !== 'application/octet-stream') {
+          throw new Error('X returned an unexpected media format');
+        }
+        reader = response.body.getReader();
+      }
+      const { done, value } = await reader.read();
+      if (!abort.signal.aborted) {
+        port.postMessage(done ? { done } : { chunk: encodeMediaChunk(value) });
+      }
+    } catch (error) {
+      if (!abort.signal.aborted) {
+        port.postMessage({ error: error.message });
+      }
+      abort.abort();
+    } finally {
+      reading = false;
+    }
+  });
+});
+
+function encodeMediaChunk(bytes) {
+  // Chrome extension messages use JSON, so send the binary data as base64.
+  if (typeof bytes.toBase64 === 'function') {
+    return bytes.toBase64();
+  }
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+  }
+  return btoa(binary);
+}
+
 if (chrome.downloads?.onChanged && !globalThis.__xmdDownloadListenersInstalled) {
   globalThis.__xmdDownloadListenersInstalled = true;
   chrome.downloads.onChanged.addListener((delta) => {

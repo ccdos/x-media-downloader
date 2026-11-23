@@ -277,7 +277,7 @@
       button.addEventListener('click', async (event) => {
         event.preventDefault();
         event.stopPropagation();
-        await handleUnifiedDownload(article, status, { chooseVideoQuality: event.altKey });
+        await handleUnifiedDownload(article, status, { chooseVideoQuality: event.altKey, trustedClick: event.isTrusted });
       });
       button.dataset.xmdBound = '1';
     }
@@ -365,50 +365,88 @@
     }
 
     downloadingArticles.add(article);
-    await loadSettings();
-    const availability = getMediaAvailability(article);
-    log('info', 'Download click received', {
-      tweetId: availability.tweetId,
-      images: availability.imageCount,
-      videos: availability.videoCount,
-      mode: settings.downloadMode,
-      hasSubdirectory: Boolean(settings.downloadSubdirectory),
-      chooseVideoQuality: options.chooseVideoQuality === true,
-    });
-    if (!availability.hasAny) {
-      downloadingArticles.delete(article);
-      updateStatus(statusNode, 'No downloadable media found', false, true);
-      log('warn', 'Download aborted because no media is available for this article');
-      return;
-    }
-
+    let availability = null;
     try {
+      if (settingsLoadPromise) {
+        await settingsLoadPromise;
+      }
+      const downloadSettings = settings;
+      availability = getMediaAvailability(article);
+      log('info', 'Download click received', {
+        tweetId: availability.tweetId,
+        images: availability.imageCount,
+        videos: availability.videoCount,
+        mode: downloadSettings.downloadMode,
+        hasSubdirectory: Boolean(downloadSettings.downloadSubdirectory),
+        chooseVideoQuality: options.chooseVideoQuality === true,
+      });
+      if (!availability.hasAny) {
+        updateStatus(statusNode, 'No downloadable media found', false, true);
+        log('warn', 'Download aborted because no media is available for this article');
+        return;
+      }
+
       const videos = options.chooseVideoQuality
         ? await chooseVideoVariantsForDownload(availability.videos)
         : availability.videos;
       const mount = article.querySelector('.xmd-actions');
       const button = mount?.querySelector('[data-xmd-kind="download"]');
       setButtonBusy(button, true, availability);
+      const files = buildMediaDownloads(article, availability.images, videos, downloadSettings);
+      if (downloadSettings.downloadMode === 'ask' && files.length > 1) {
+        if (options.trustedClick === false) {
+          return;
+        }
+        if (typeof window.showDirectoryPicker !== 'function') {
+          throw new Error('Folder selection is unavailable in this browser. Use the saved Downloads subfolder in extension settings.');
+        }
+        updateStatus(statusNode, 'Choose a folder for this post…', true);
+        let directory;
+        try {
+          directory = await window.showDirectoryPicker({ mode: 'readwrite', id: 'xmd-download-folder', startIn: 'downloads' });
+        } catch (error) {
+          if (error.name !== 'AbortError') {
+            throw error;
+          }
+          updateStatus(statusNode, 'Download canceled', false);
+          return;
+        }
+
+        const { saved, failures } = await window.XMDFolderDownload.save(directory, files, (current) => {
+          updateStatus(statusNode, `Saving media ${current} of ${files.length}…`, true);
+        });
+        if (failures.length) {
+          updateStatus(statusNode, `Saved ${saved} of ${files.length} files. ${failures[0].message}`, false, true);
+          log('warn', 'Some media files could not be saved', failures.map(serializeError));
+        } else {
+          updateStatus(statusNode, `Saved ${saved} media files to ${directory.name}`, false);
+        }
+        return;
+      }
+
       updateStatus(statusNode, 'Downloading media…', true);
-
-      let total = 0;
-      if (availability.images.length) {
-        total += await downloadImages(article, availability.images);
+      for (const file of files) {
+        log('info', `Requesting ${file.mediaType} download`, {
+          tweetId: file.tweetId,
+          index: file.index,
+          filename: file.filename,
+          saveAs: file.saveAs,
+          hasUrl: Boolean(file.url),
+          quality: file.quality,
+        });
+        await sendDownload(file);
       }
-      if (videos.length) {
-        total += await downloadVideos(article, videos);
-      }
 
-      updateStatus(statusNode, `Submitted ${total} media files to Chrome downloads`, false);
+      updateStatus(statusNode, `Submitted ${files.length} media files to Chrome downloads`, false);
       log('info', 'Download requests submitted to Chrome', {
         tweetId: availability.tweetId,
-        total,
+        total: files.length,
       });
     } catch (error) {
       if (error?.code === 'XMD_QUALITY_SELECTION_CANCELED') {
         updateStatus(statusNode, 'Download canceled', false);
         log('info', 'Video quality selection canceled', {
-          tweetId: availability.tweetId,
+          tweetId: availability?.tweetId,
         });
         return;
       }
@@ -419,91 +457,47 @@
       downloadingArticles.delete(article);
       const mount = article.querySelector('.xmd-actions');
       const button = mount?.querySelector('[data-xmd-kind="download"]');
-      setButtonBusy(button, false, availability);
+      if (availability) {
+        setButtonBusy(button, false, availability);
+      }
       refreshActionState(article);
     }
   }
 
-  async function downloadImages(article, images) {
+  function buildMediaDownloads(article, images, videos, downloadSettings) {
     const tweetId = extractTweetIdFromArticle(article);
     const author = extractAuthorFromArticle(article) || mediaStore.get(tweetId)?.author || 'unknown';
     const postTitle = extractTweetTextFromArticle(article);
+    const useSavedSubdirectory = shouldUseDownloadSubdirectory(downloadSettings);
 
-    const useSavedSubdirectory = shouldUseDownloadSubdirectory(settings);
-
-    for (const [index, image] of images.entries()) {
+    function buildFile(mediaType, url, index, quality = '') {
       const renderedFilename = buildDownloadFilename({
         author,
         postTitle,
         tweetId: tweetId || 'tweet',
-        kind: 'image',
-        index: image.index ?? index,
-        url: image.url,
-        templates: settings,
+        kind: mediaType,
+        index,
+        url,
+        templates: downloadSettings,
       });
-      const filename = useSavedSubdirectory
-        ? applyDownloadSubdirectory(renderedFilename, settings.downloadSubdirectory)
-        : renderedFilename;
-
-      log('info', 'Requesting image download', {
+      return {
+        mediaType,
+        url,
+        index,
+        quality,
+        filename: useSavedSubdirectory
+          ? applyDownloadSubdirectory(renderedFilename, downloadSettings.downloadSubdirectory)
+          : renderedFilename,
         tweetId: tweetId || 'tweet',
-        index: image.index ?? index,
-        filename,
-        saveAs: settings.downloadMode === 'ask',
-      });
-      await sendDownload({
-        mediaType: 'image',
-        url: image.url,
-        filename,
-        tweetId: tweetId || 'tweet',
-        saveAs: settings.downloadMode === 'ask',
-        debugLogging: settings.debugLogging,
-      });
+        saveAs: downloadSettings.downloadMode === 'ask',
+        debugLogging: downloadSettings.debugLogging,
+      };
     }
 
-    return images.length;
-  }
-
-  async function downloadVideos(article, videos) {
-    const tweetId = extractTweetIdFromArticle(article);
-    const author = extractAuthorFromArticle(article) || mediaStore.get(tweetId)?.author || 'unknown';
-    const postTitle = extractTweetTextFromArticle(article);
-
-    const useSavedSubdirectory = shouldUseDownloadSubdirectory(settings);
-
-    for (const [index, video] of videos.entries()) {
-      const renderedFilename = buildDownloadFilename({
-        author,
-        postTitle,
-        tweetId: tweetId || 'tweet',
-        kind: 'video',
-        index: video.index ?? index,
-        url: video.downloadUrl || video.bestUrl,
-        templates: settings,
-      });
-      const filename = useSavedSubdirectory
-        ? applyDownloadSubdirectory(renderedFilename, settings.downloadSubdirectory)
-        : renderedFilename;
-
-      log('info', 'Requesting video download', {
-        tweetId: tweetId || 'tweet',
-        index: video.index ?? index,
-        filename,
-        saveAs: settings.downloadMode === 'ask',
-        hasUrl: Boolean(video.downloadUrl || video.bestUrl),
-        quality: video.selectedQualityLabel || '',
-      });
-      await sendDownload({
-        mediaType: 'video',
-        url: video.downloadUrl || video.bestUrl,
-        filename,
-        tweetId: tweetId || 'tweet',
-        saveAs: settings.downloadMode === 'ask',
-        debugLogging: settings.debugLogging,
-      });
-    }
-
-    return videos.length;
+    return [
+      ...images.map((image, index) => buildFile('image', image.url, image.index ?? index)),
+      ...videos.map((video, index) => buildFile('video', video.downloadUrl || video.bestUrl, video.index ?? index, video.selectedQualityLabel)),
+    ];
   }
 
   async function chooseVideoVariantsForDownload(videos) {

@@ -20,15 +20,15 @@
           </label>
           <label>
             <input type="radio" name="downloadMode" value="ask">
-            Always ask where to save
+            Choose a save location for each post
           </label>
-          <small>Use the saved Downloads subfolder for one-click downloads, or switch to Always ask where to save when you want Chrome to open the save location picker for each file. If Use saved Downloads subfolder is selected but Chrome still shows a save dialog, disable the browser setting Ask where to save each file before downloading.</small>
+          <small>Choose a folder once for all images and videos in a post. A single file uses Chrome's Save As dialog. If the saved Downloads subfolder mode still shows a save dialog, turn off Chrome's Ask where to save each file before downloading setting.</small>
         </fieldset>
 
         <label class="field">
           <span>Downloads subfolder (optional)</span>
           <input id="downloadSubdirectory" name="downloadSubdirectory" type="text" spellcheck="false" placeholder="favorites/2026">
-          <small>Saved files stay inside your browser Downloads folder. You can set a relative subfolder such as favorites/2026, but Chrome extensions cannot write to an arbitrary absolute path.</small>
+          <small>Used in saved Downloads subfolder mode. Enter a path relative to your browser Downloads folder, such as favorites/2026.</small>
         </label>
 
         <label class="field checkbox-field">
@@ -86,7 +86,7 @@
         <h2>Notes</h2>
         <ul>
           <li>The Downloads subfolder is relative to your browser Downloads folder. Chrome blocks absolute paths and backtracking such as .. in extension-initiated downloads.</li>
-          <li>When Download behavior is set to Always ask where to save, Chrome opens its save location picker for every file and the saved Downloads subfolder is ignored.</li>
+          <li>Keep the post tab open while files are being saved to your chosen folder. Chrome may ask for permission to write to that folder.</li>
           <li>You can mix plain text with fields, for example: downloads/{tweetId}_{kind}_{index}.{ext}</li>
           <li>If the primary template contains {postTitle} but the current post does not expose usable text, the extension automatically falls back to the fallback template.</li>
           <li>Unsupported filename characters in the rendered template are sanitized automatically.</li>

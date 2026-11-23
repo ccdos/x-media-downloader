@@ -480,6 +480,84 @@ test('downloadImages uses saveAs and skips the saved subdirectory when download 
   assert.equal(payloads[0].saveAs, true);
 });
 
+test('ask mode selects one folder for a post containing both an image and a video', async () => {
+  const dom = new JSDOM('<article></article>', { url: 'https://x.com/demo/status/1' });
+  const { window } = dom;
+  const { document } = window;
+  const article = document.querySelector('article');
+  const status = document.createElement('span');
+  const directory = { name: 'Media' };
+  let pickerCalls = 0;
+  let chromeDownloadCalls = 0;
+  const batches = [];
+  window.showDirectoryPicker = async () => {
+    pickerCalls += 1;
+    return directory;
+  };
+  window.XMDFolderDownload = {
+    save: async (target, files) => {
+      assert.equal(target, directory);
+      batches.push(Array.from(files, ({ filename, url }) => ({ filename, url })));
+      return { saved: files.length, failures: [] };
+    },
+  };
+
+  const api = loadContentTestApi({
+    window,
+    document,
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    chrome: {
+      runtime: {
+        getURL: () => '',
+        sendMessage: (_message, callback) => {
+          chromeDownloadCalls += 1;
+          callback({ ok: true });
+        },
+      },
+      storage: { local: { get: (_keys, callback) => callback({ downloadMode: 'ask', downloadSubdirectory: 'old-folder' }) } },
+    },
+    xmdDomUtils: {
+      findTweetArticles: () => [],
+      extractTweetIdFromArticle: () => '1',
+      extractAuthorFromArticle: () => 'demo',
+      ensureButtonMount: () => null,
+      collectDomImages: () => [],
+    },
+  });
+
+  const imageUrl = 'https://pbs.twimg.com/media/demo?format=jpg&name=orig';
+  const videoUrl = 'https://video.twimg.com/demo.mp4';
+  window.dispatchEvent(new window.MessageEvent('message', {
+    source: window,
+    origin: 'https://x.com',
+    data: {
+      source: 'x-media-downloader',
+      type: 'XMD_MEDIA_META',
+      payload: { entries: [{ tweetId: '1', images: [{ url: imageUrl }], videos: [{ bestUrl: videoUrl }] }] },
+    },
+  }));
+  await api.handleUnifiedDownload(article, status);
+
+  assert.equal(pickerCalls, 1);
+  assert.equal(chromeDownloadCalls, 0);
+  assert.deepEqual(batches, [[
+    { filename: 'x_image_1.jpg', url: imageUrl },
+    { filename: 'x_video_1.mp4', url: videoUrl },
+  ]]);
+
+  window.showDirectoryPicker = async () => {
+    throw new window.DOMException('Canceled', 'AbortError');
+  };
+  await api.handleUnifiedDownload(article, status);
+  assert.equal(batches.length, 1);
+  assert.equal(chromeDownloadCalls, 0);
+  assert.equal(status.textContent, 'Download canceled');
+  window.close();
+});
+
 test('alt-click downloads the selected video variant for this request', async () => {
   const dom = new JSDOM('<!doctype html><html><body><article></article></body></html>', { url: 'https://x.com/demo/status/1' });
   const article = dom.window.document.querySelector('article');
