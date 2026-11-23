@@ -5,7 +5,7 @@ A minimal Chrome Manifest V3 extension that inserts a single media download butt
 Architecture:
 - The content script watches the page, finds posts, and mounts the download button.
 - An injected page hook intercepts the page's own GraphQL/XHR responses and extracts tweet media metadata.
-- The background service worker calls the Downloads API to start downloads inside the browser Downloads folder.
+- The background service worker starts standard Chrome downloads and streams media data to the content script when saving a batch to a chosen folder.
 
 Privacy and data handling:
 - This extension does not collect, store, or transmit user data to the developer. All processing happens locally in the browser.
@@ -14,13 +14,14 @@ Privacy and data handling:
 
 Implementation disclosure:
 - The extension intercepts X.com or Twitter GraphQL responses only to obtain media URLs for the current post. It does not read, store, or transmit any other data from those responses.
-- The resulting download requests are started locally with the Chrome Downloads API.
+- Files are saved locally through Chrome Downloads or written directly to the folder selected for a batch.
 
 Project structure:
 - manifest.json
 - background/service-worker.js
 - content/shared.js
 - content/dom-utils.js
+- content/folder-download.js
 - content/media-extractor.js
 - content/inject.js
 - content/content.js
@@ -43,7 +44,7 @@ Usage:
 4. Option/Alt-click the button to choose a video quality for that download. The menu lists available MP4 variants from highest to lowest, with an estimated size when the page exposes duration and bitrate metadata.
 5. Filenames prefer a short title derived from post text and do not include {author} or {tweetId} by default. When no usable post text is available, filenames fall back to kind + index.
 6. Open Extension options from the extension details page to customize download behavior, the optional Downloads subfolder, primary filename template, fallback filename template, and the available template fields.
-7. Choose Use saved Downloads subfolder for one-click downloads into a fixed Downloads subfolder, or switch to Always ask where to save when you want Chrome to prompt for every file.
+7. Choose **Choose a save location for each post** to select one folder for all images and videos in a post. The files are saved separately using your filename templates. Keep the post tab open until saving finishes. A post with a single file opens Chrome's Save As dialog.
 8. If Use saved Downloads subfolder is selected but Chrome still shows a save dialog, disable the browser setting Ask where to save each file before downloading.
 9. Enable debug console logging in the options page only while troubleshooting download behavior.
 
