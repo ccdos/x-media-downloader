@@ -33,6 +33,8 @@ The extension does not:
 - x.com / twitter.com: detects supported posts and inserts the download button.
 - *.twimg.com / video.twimg.com: accesses original image and video files that belong to the current post.
 
+Batch saves use Chrome's folder picker to request write access to the folder you select. The extension uses the folder handle for that batch and does not store it.
+
 ## Responsible use
 The extension is intended for personal use on media the user is already permitted to access. Users are responsible for complying with the X / Twitter Terms of Service and applicable laws.
 

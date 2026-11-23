@@ -22,10 +22,14 @@ X Media Downloader adds a download button to X / Twitter posts that contain down
 
 4. Open the extension options page.
    - Expected: the options page shows download behavior controls, an optional Downloads subfolder field, plus primary and fallback filename template fields.
-   - Expected: the page explains that the subfolder stays inside the browser Downloads folder and that Chrome extensions cannot set an arbitrary absolute path.
+   - Expected: the page explains that the saved subfolder is relative to the browser Downloads folder.
    - Expected: the page explains that if Use saved Downloads subfolder is selected but Chrome still shows a save dialog, the browser setting Ask where to save each file before downloading must be disabled.
    - Expected: the page documents the available template fields and their meanings.
    - Expected: clicking Save stores changes; clicking Reset to defaults restores the default settings.
+
+5. Enable **Choose a save location for each post**, then click download on a post with multiple media files.
+   - Expected: one folder picker opens. After selecting a folder and allowing write access if prompted, all files are saved separately in that folder.
+   - Expected: canceling the picker saves no files.
 
 ## Data handling disclosure
 - The extension intercepts X.com or Twitter GraphQL responses only to obtain media URLs for the current post. It does not read, store, or transmit any other data from those responses.

@@ -51,7 +51,7 @@ Use wording consistent with the privacy policy:
 - The extension processes visible post text locally to generate filenames.
 - The extension intercepts X.com or Twitter GraphQL responses only to obtain media URLs for the current post. It does not read, store, or transmit any other data from those responses.
 - Filename template preferences and the optional download subdirectory are stored locally using Chrome storage.
-- All downloads are initiated locally with the Chrome Downloads API.
+- Media is saved locally through Chrome Downloads or directly to the folder selected for a batch.
 - No user data is sent to the developer or to third-party analytics services.
 - The extension is intended for personal use on media the user is already permitted to access. Users are responsible for complying with the X / Twitter Terms of Service and applicable laws.
 

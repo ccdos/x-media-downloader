@@ -23,7 +23,7 @@ How it works:
 - It adds a single download button in the top-right action area of posts that contain media.
 - Clicking the button downloads all media files currently available for that post.
 - The extension intercepts X.com or Twitter GraphQL responses only to obtain media URLs for the current post. It does not read, store, or transmit any other data from those responses.
-- Downloads are saved locally with the Chrome Downloads API inside the browser Downloads folder; users may optionally set a relative subfolder such as favorites/2026.
+- Users can save to a preset Downloads subfolder or choose one folder for all media files in a post.
 
 Notes:
 - Video downloads prefer the highest bitrate MP4 variant when available.
