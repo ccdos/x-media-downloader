@@ -43,7 +43,7 @@ h1, h2 {
   margin-bottom: 8px;
 }
 
-.field input {
+.field input[type="text"] {
   width: 100%;
   box-sizing: border-box;
   background: #0f1419;
@@ -52,6 +52,26 @@ h1, h2 {
   color: #e7e9ea;
   padding: 12px 14px;
   font-size: 14px;
+}
+
+.download-mode {
+  min-inline-size: 0;
+}
+
+.download-mode label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.download-mode input[type="radio"] {
+  flex: none;
+  margin: 0;
+}
+
+.download-mode small {
+  display: block;
 }
 
 .checkbox-field span {
