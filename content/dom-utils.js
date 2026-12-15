@@ -106,7 +106,14 @@
     }
 
     const anchors = Array.from(article.querySelectorAll(HEADER_ANCHOR_SELECTORS))
-      .filter((element) => !isBottomActionElement(element))
+      .filter((element) => {
+        if (element.closest('.xmd-actions') || isBottomActionElement(element)) {
+          return false;
+        }
+        // Grok can be nested in its own wrapper inside the footer action group.
+        const group = element.closest('[role="group"]');
+        return !group || !article.contains(group) || !isBottomActionTree(group);
+      })
       .sort((left, right) => scoreHeaderAnchor(right) - scoreHeaderAnchor(left));
 
     for (const anchor of anchors) {
@@ -149,7 +156,8 @@
         actionChildren.length >= 1 &&
         actionChildren.length <= 4;
 
-      if (candidateLooksRight) {
+      // X can wrap the More control in a vertical stack inside the header row.
+      if (candidateLooksRight && !isVerticalStack(parent)) {
         return {
           container: parent,
           before: pickInsertBeforeNode(parent),
@@ -161,6 +169,11 @@
     }
 
     return null;
+  }
+
+  function isVerticalStack(element) {
+    const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+    return style?.flexDirection.startsWith('column');
   }
 
   function pickInsertBeforeNode(container) {
@@ -175,9 +188,10 @@
     const caretChild = caretAnchor ? (getDirectChildContaining(container, caretAnchor) || caretAnchor) : null;
 
     if (caretChild) {
-      const caretIndex = children.indexOf(caretChild);
-      if (caretIndex > 0) {
-        return children[caretIndex - 1];
+      // Older headers have an unlabeled Grok icon here. New ones may have the author instead.
+      const previous = children[children.indexOf(caretChild) - 1];
+      if (previous?.querySelector('button:not([aria-label]) svg, [role="button"]:not([aria-label]) svg')) {
+        return previous;
       }
       return caretChild;
     }

@@ -207,6 +207,46 @@ test('ensureButtonMount prefers the real Grok button container over the adjacent
   assert.equal(grokParent.nextElementSibling, rightCluster);
 });
 
+test('ensureButtonMount keeps the download beside More when Grok moves to the footer', () => {
+  const dom = new JSDOM(`
+    <article>
+      <div class="header-row">
+        <div data-testid="User-Name"><a href="/demo">demo</a></div>
+        <div class="top-actions" style="display: flex; flex-direction: row">
+          <div class="caret-wrap" style="display: flex; flex-direction: column">
+            <div><button data-testid="caret" aria-label="更多"></button></div>
+          </div>
+        </div>
+      </div>
+      <div role="group">
+        <button data-testid="like"></button>
+        <div><div><button aria-label="Grok 操作" role="button"></button></div></div>
+        <button data-testid="bookmark"></button>
+      </div>
+    </article>
+  `);
+  const article = dom.window.document.querySelector('article');
+  const mount = ensureButtonMount(article);
+  assert.equal(mount.parentElement, article.querySelector('.top-actions'));
+  assert.equal(mount.nextElementSibling, article.querySelector('.caret-wrap'));
+  assert.equal(article.querySelector('[role="group"] .xmd-actions'), null);
+});
+
+test('ensureButtonMount keeps the author first when the caret shares the header row', () => {
+  const dom = new JSDOM(`
+    <article>
+      <div style="display: flex; flex-direction: row">
+        <div data-testid="User-Name"><a href="/demo">demo</a></div>
+        <div class="caret-wrap"><button data-testid="caret" aria-label="更多"></button></div>
+      </div>
+    </article>
+  `);
+  const article = dom.window.document.querySelector('article');
+  const mount = ensureButtonMount(article);
+  assert.equal(mount.previousElementSibling, article.querySelector('[data-testid="User-Name"]'));
+  assert.equal(mount.nextElementSibling, article.querySelector('.caret-wrap'));
+});
+
 test('ensureButtonMount moves an existing bottom mount to header before grok when controls appear later', () => {
   const dom = new JSDOM(`
     <article>

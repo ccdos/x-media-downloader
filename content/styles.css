@@ -9,6 +9,9 @@
 .xmd-actions--header {
   display: inline-flex;
   align-items: center;
+  /* Keep the 34px hit target centered without increasing the height of the header. */
+  height: 20px;
+  flex-wrap: nowrap;
   gap: 4px;
   margin-top: 0;
   margin-right: 4px;
